@@ -8,6 +8,12 @@ Learning by turning everyday ideas into useful apps and playful experiences.
 
 [Explore my projects](https://github.com/naenalie?tab=repositories) · [Campus Service](https://github.com/naenalie/campus-service-project) · [Petal Press!](https://github.com/naenalie/intro-to-game-dev)
 
+<br/>
+
+<img src="./dashboard/scan.svg" alt="Profile scan: live GitHub stats for naenalie" width="100%"/>
+
+<img src="./dashboard/signal-run.svg" alt="Signal Run: a mosquito eating my contribution graph" width="100%"/>
+
 </div>
 
 ---
@@ -26,6 +32,12 @@ I enjoy working on both how an application feels and how it works—from interfa
 | [**Scrapbook Journal**](https://github.com/naenalie/journal) | A scrapbook-inspired journal with web and mobile apps. | Next.js · Expo · React Native · Supabase |
 | [**Scriptura**](https://github.com/naenalie/bible-app) | A Bible reading and reflection PWA with highlights and personal notes. | JavaScript · CSS · Service Workers |
 | [**Petal Press!**](https://github.com/naenalie/intro-to-game-dev) | A one-button browser game about timing, letters, and a garden mailroom. | JavaScript · Browser audio · HTML/CSS |
+
+### Character sheet
+
+<div align="center">
+<img src="./dashboard/character.svg" alt="RPG character sheet built from my GitHub activity" width="100%"/>
+</div>
 
 ### My development toolkit
 
