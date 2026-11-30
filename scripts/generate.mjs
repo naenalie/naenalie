@@ -238,30 +238,43 @@ function scanCard(d) {
     L("Contributions", `${d.total} this year`), L("Active days", d.activeDays),
     L("Streak", `${d.streak} days · best ${d.bestStreak} days`),
   ];
-  const rx = 400, CW = 7.8; // approx char width at 13px
-  let info = "", clips = "", t = 0.4, y = 92;
-  rows.forEach((row, i) => {
+  // right: synced to the same cycle. Lines type in with a caret while values
+  // decode from glitch glyphs, a highlight sweeps them while locked, then they erase.
+  const rx = 400, real = rows.filter(Boolean), slot = (LOCK - 0.05) / real.length;
+  const GLYPHS = "█▓▒░#@%&$<>/*+=01";
+  const scramble = (s) => [...s].map((c) => (c === " " ? " " : GLYPHS[Math.floor(rand() * GLYPHS.length)])).join("");
+  const firstY = 92, lastY = 92 + (real.length - 1) * 24 + 10;
+  let info = "", clips = "", y = firstY, n = 0;
+  rows.forEach((row) => {
     if (!row) { y += 10; return; }
-    const label = row.k.padEnd(14, " ");
-    const dots = ".".repeat(Math.max(3, 22 - row.k.length));
-    const chars = label.length + 1 + row.v.length;
-    const dur = Math.min(0.5, 0.15 + chars * 0.008);
-    clips += `<clipPath id="c${i}"><rect x="${rx - 4}" y="${y - 14}" width="0" height="20"><animate attributeName="width" from="0" to="470" dur="${r2(dur)}s" begin="${r2(t)}s" fill="freeze"/></rect></clipPath>`;
-    info += `<g clip-path="url(#c${i})"><text x="${rx}" y="${y}" class="t"><tspan class="k" font-weight="700">${esc(row.k)}</tspan></text>
-      <text x="${rx + 112}" y="${y}" class="t d" font-size="11">${dots.slice(0, 10)}</text>
-      <text x="${rx + 200}" y="${y}" class="t">${esc(row.v)}</text></g>`;
-    t += dur + 0.04; y += 24;
+    const i = n++;
+    const t0 = r2(0.03 + i * slot), t1 = r2(t0 + slot * 0.85), dec = r2(t1 + 0.035);
+    const e0 = r2(FREE + (real.length - 1 - i) * 0.008), e1 = r2(e0 + 0.025);
+    const hit = r2(LOCK + ((y - firstY) / (lastY - firstY)) * (FREE - LOCK) * 0.5); // highlight passes (down sweep)
+    clips += `<clipPath id="c${i}"><rect x="${rx - 4}" y="${y - 14}" width="0" height="20"><animate attributeName="width" values="0;0;470;470;0;0" keyTimes="0;${t0};${t1};${e0};${e1};1" ${A}/></rect></clipPath>`;
+    info += `<g clip-path="url(#c${i})">
+      <text x="${rx}" y="${y}" class="t k" font-weight="700">${esc(row.k)}<animate attributeName="fill" values="${C.cyan};${C.pink};${C.cyan}" keyTimes="0;${hit};${r2(hit + 0.03)}" calcMode="discrete" ${A}/></text>
+      <text x="${rx + 112}" y="${y}" class="t d" font-size="11">..........</text>
+      <text x="${rx + 200}" y="${y}" class="t" fill="${C.cyan}" opacity="0">${esc(scramble(row.v))}<animate attributeName="opacity" values="0;1;0" keyTimes="0;${t0};${dec}" calcMode="discrete" ${A}/></text>
+      <text x="${rx + 200}" y="${y}" class="t" opacity="0">${esc(row.v)}<animate attributeName="opacity" values="0;1;0" keyTimes="0;${dec};${e1}" calcMode="discrete" ${A}/><animate attributeName="fill" values="${C.text};#ffffff;${C.text}" keyTimes="0;${hit};${r2(hit + 0.03)}" calcMode="discrete" ${A}/></text></g>
+      <rect x="${rx}" y="${y - 11}" width="7" height="13" fill="${C.pink}" opacity="0"><animate attributeName="x" values="${rx};${rx};${rx + 466};${rx + 466}" keyTimes="0;${t0};${t1};1" ${A}/><animate attributeName="opacity" values="0;1;0" keyTimes="0;${t0};${t1}" calcMode="discrete" ${A}/></rect>`;
+    y += 24;
   });
-  const promptY = y + 18;
+  // highlight bar sweeping the rows while locked (down then up, like the beam)
+  info += `<rect x="394" y="${firstY - 16}" width="472" height="22" rx="4" fill="${C.cyan}" fill-opacity=".1" stroke="${C.cyan}" stroke-opacity=".35" opacity="0">
+    <animate attributeName="y" values="${firstY - 16};${firstY - 16};${lastY - 16};${firstY - 16};${firstY - 16}" keyTimes="0;${LOCK};${r2((LOCK + FREE) / 2)};${FREE};1" ${A}/>
+    <animate attributeName="opacity" values="0;1;0" keyTimes="0;${LOCK};${FREE}" calcMode="discrete" ${A}/></rect>`;
+  const promptY = Math.min(y + 18, 380);
+  const prompt = (msg, color, from, to) =>
+    `<text x="${rx}" y="${promptY}" class="t" opacity="0"><tspan fill="${C.green}">${esc(d.login)}@github</tspan><tspan class="d">:~$ </tspan><tspan fill="${color}">${msg}</tspan><tspan class="cur" fill="${C.pink}"> █</tspan><animate attributeName="opacity" values="0;1;0" keyTimes="0;${from};${to}" calcMode="discrete" ${A}/></text>`;
+  info += prompt("scanning profile…", C.cyan, 0.001, LOCK) + prompt("scan complete ✓", C.green, LOCK, FREE) + prompt("purging cache…", C.pink, FREE, 0.999);
   const body = `
 <rect x="28" y="52" width="344" height="340" rx="10" fill="${C.panel}" stroke="${C.line}"/>
 <text x="44" y="72" font-size="10" font-weight="700" fill="${C.cyan}" letter-spacing="2">VISUAL.MAP</text>
 <rect x="388" y="52" width="484" height="340" rx="10" fill="${C.panel}" stroke="${C.line}"/>
 <text x="404" y="72" font-size="10" font-weight="700" fill="${C.cyan}" letter-spacing="2">SYSTEM.INFO</text>
 <g clip-path="url(#lp)">${px}</g>${beam}${status}
-${clips}${info}
-<g style="opacity:0;animation:rise .4s ${r2(t)}s forwards"><text x="${rx}" y="${Math.min(promptY, 380)}" class="t"><tspan fill="${C.green}">${esc(d.login)}@github</tspan><tspan class="d">:~$ </tspan><tspan class="d">scan complete ✓</tspan></text>
-<rect x="${rx + 8 + (d.login.length + 27) * CW}" y="${Math.min(promptY, 380) - 12}" width="8" height="15" fill="${C.pink}" class="cur"/></g>
+<defs>${clips}</defs>${info}
 <text x="${W - 24}" y="${H - 12}" text-anchor="end" font-size="10" fill="${C.dim}">auto-updated ${new Date().toISOString().slice(0, 10)}</text>`;
   const defs = `<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.cyan}" stop-opacity="0"/><stop offset=".5" stop-color="${C.cyan}" stop-opacity=".35"/><stop offset="1" stop-color="${C.cyan}" stop-opacity="0"/></linearGradient>
   <clipPath id="lp"><rect x="29" y="53" width="342" height="338" rx="10"/></clipPath>`;
