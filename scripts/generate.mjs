@@ -190,19 +190,43 @@ ${body}
 // ---------------------------------------------------------- card 1: scan --
 function scanCard(d) {
   const W = 900, H = 420;
-  // left: the real avatar materialises from micro-pixels in random order, then a beam scans it
+  // left: a looping reconstruction. Scattered pixels fly in and assemble the real
+  // avatar, the image locks and gets scanned, then it dissolves and starts over.
   const N = d.pix.length, cell = 11, gap = 1.5, size = N * (cell + gap);
-  const ox = 40 + (320 - size) / 2, oy = 62 + (316 - size) / 2;
+  const ox = 40 + (320 - size) / 2, oy = 58 + (300 - size) / 2;
+  const CYC = 10, LOCK = 0.42, FREE = 0.82; // cycle seconds, phase boundaries
+  const A = `dur="${CYC}s" repeatCount="indefinite"`;
+  let seed = createHash("md5").update(d.login).digest().readUInt32LE(0);
+  const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const between = (a, b) => a + rand() * (b - a);
   let px = "";
-  const rnd = createHash("sha256").update(d.login + "pix").digest();
   d.pix.forEach((row, y) => row.forEach((col, x) => {
-    const X = ox + x * (cell + gap), Y = oy + y * (cell + gap);
-    if (!col) { px += `<rect x="${r2(X)}" y="${r2(Y)}" width="${cell}" height="${cell}" rx="2" fill="#ffffff" fill-opacity=".03"/>`; return; }
-    const delay = 0.15 + (rnd[(x * 7 + y * 13) % 32] / 255) * 1.1 + y * 0.035;
-    px += `<rect x="${r2(X)}" y="${r2(Y)}" width="${cell}" height="${cell}" rx="2" fill="${col}" style="opacity:0;transform-box:fill-box;transform-origin:center;animation:pop .35s ${r2(delay)}s ease-out forwards"/>`;
+    const X = r2(ox + x * (cell + gap)), Y = r2(oy + y * (cell + gap));
+    px += `<rect x="${X}" y="${Y}" width="${cell}" height="${cell}" rx="2" fill="#ffffff" fill-opacity=".035"/>`;
+    if (!col) {
+      if (rand() < 0.22) // background noise sparkles
+        px += `<rect x="${X}" y="${Y}" width="${cell}" height="${cell}" rx="2" fill="${C.cyan}" opacity="0"><animate attributeName="opacity" values="0;0;.55;0" keyTimes="0;.8;.86;1" dur="${r2(between(1.6, 4.5))}s" begin="${r2(between(0, 4))}s" repeatCount="indefinite"/></rect>`;
+      return;
+    }
+    const a = r2(between(0.1, LOCK - 0.04)), s = r2(Math.max(0.01, a - between(0.06, 0.12)));
+    const l = r2(between(FREE, 0.9)), e = r2(l + 0.05);
+    const dx = r2(between(-150, 150)), dy = r2(between(-150, 150)), ex = r2(between(-50, 50)), ey = r2(between(-130, -40));
+    const kt = `0;${s};${a};${l};${e};1`;
+    px += `<rect x="${X}" y="${Y}" width="${cell}" height="${cell}" rx="2" fill="${col}" opacity="0">
+      <animateTransform attributeName="transform" type="translate" values="${dx} ${dy};${dx} ${dy};0 0;0 0;${ex} ${ey};${ex} ${ey}" keyTimes="${kt}" ${A}/>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="${kt}" ${A}/>
+      <animate attributeName="fill" values="${C.cyan};${C.cyan};#ffffff;${col};${col}" keyTimes="0;${s};${a};${r2(a + 0.03)};1" ${A}/></rect>`;
   }));
-  const beam = `<g clip-path="url(#lp)"><rect x="40" y="0" width="320" height="46" fill="url(#beam)">
-    <animate attributeName="y" values="40;340;40" dur="4.5s" begin="1.6s" repeatCount="indefinite"/></rect></g>`;
+  const beam = `<g clip-path="url(#lp)"><rect x="40" y="40" width="320" height="46" fill="url(#beam)" opacity="0">
+    <animate attributeName="y" values="40;40;320;40;40" keyTimes="0;${LOCK};${r2((LOCK + FREE) / 2)};${FREE};1" ${A}/>
+    <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;${r2(LOCK - 0.01)};${LOCK};${FREE};${r2(FREE + 0.01)};1" ${A}/></rect></g>`;
+  // status line + progress bar synced to the cycle
+  const phase = (label, color, from, to) =>
+    `<text x="44" y="374" font-size="10" font-weight="700" fill="${color}" letter-spacing="2" opacity="0">${label}<animate attributeName="opacity" values="0;1;0" keyTimes="0;${from};${to}" calcMode="discrete" ${A}/></text>`;
+  const status = `${phase("◌ RECONSTRUCTING SIGNAL…", C.cyan, 0.001, LOCK)}${phase("● SIGNAL LOCKED ✓", C.green, LOCK, FREE)}${phase("◌ RELEASING PIXELS…", C.pink, FREE, 0.999)}
+    <rect x="44" y="380" width="312" height="3" rx="1.5" fill="#1f2a3d"/>
+    <rect x="44" y="380" width="0" height="3" rx="1.5" fill="${C.cyan}"><animate attributeName="width" values="0;312;312;0;0" keyTimes="0;${LOCK};${FREE};0.95;1" ${A}/>
+      <animate attributeName="fill" values="${C.cyan};${C.green};${C.pink}" keyTimes="0;${LOCK};${FREE}" calcMode="discrete" ${A}/></rect>`;
 
   // right: system info typed line by line
   const L = (k, v) => ({ k, v: String(v) });
@@ -234,7 +258,7 @@ function scanCard(d) {
 <text x="44" y="72" font-size="10" font-weight="700" fill="${C.cyan}" letter-spacing="2">VISUAL.MAP</text>
 <rect x="388" y="52" width="484" height="340" rx="10" fill="${C.panel}" stroke="${C.line}"/>
 <text x="404" y="72" font-size="10" font-weight="700" fill="${C.cyan}" letter-spacing="2">SYSTEM.INFO</text>
-${px}${beam}
+<g clip-path="url(#lp)">${px}</g>${beam}${status}
 ${clips}${info}
 <g style="opacity:0;animation:rise .4s ${r2(t)}s forwards"><text x="${rx}" y="${Math.min(promptY, 380)}" class="t"><tspan fill="${C.green}">${esc(d.login)}@github</tspan><tspan class="d">:~$ </tspan><tspan class="d">scan complete ✓</tspan></text>
 <rect x="${rx + 8 + (d.login.length + 27) * CW}" y="${Math.min(promptY, 380) - 12}" width="8" height="15" fill="${C.pink}" class="cur"/></g>
